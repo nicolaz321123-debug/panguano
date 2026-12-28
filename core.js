@@ -110,6 +110,32 @@ let AC=null;function snd(kind){if(!S.snd)return;try{if(!AC)AC=new (window.AudioC
 const seq={tap:[[440,.05]],blip:[[660,.04]],ok:[[523,.08],[659,.08],[784,.12]],bad:[[220,.12],[180,.15]],step:[[200,.02]],open:[[392,.1],[523,.1],[659,.1],[784,.2]],knock:[[120,.06],[110,.06]],heart:[[880,.06],[1175,.1]]}[kind]||[[440,.05]];
 o.type=kind==='bad'||kind==='knock'?'square':'triangle';let tt=t;seq.forEach(([f,d])=>{o.frequency.setValueAtTime(f,tt);tt+=d;});g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,tt);o.start(t);o.stop(tt+.02);}catch(e){}}
 
+
+/* ================= música (chiptune procedural) ================= */
+const MUSIC={cur:null,next:0,step:0,timer:null,gain:null,
+tracks:{
+ title:{bpm:112,bass:[48,0,55,0,53,0,55,0,48,0,55,0,53,0,50,0],mel:[72,0,76,79,0,76,72,0,74,0,77,0,76,74,72,0, 72,0,76,79,0,81,79,0,77,0,76,0,74,0,0,0]},
+ world:{bpm:120,bass:[48,0,48,0,53,0,53,0,55,0,55,0,53,0,50,0],mel:[76,0,79,76,0,74,72,0,74,76,0,79,0,81,0,79, 77,0,76,74,0,72,74,0,76,0,72,0,67,0,0,0]},
+ level:{bpm:132,bass:[45,0,45,0,48,0,48,0,43,0,43,0,47,0,47,0],mel:[69,0,72,0,71,0,69,0,67,0,69,0,71,72,0,0, 69,0,72,0,74,0,72,0,71,0,69,0,67,0,0,0]},
+ trip:{bpm:124,bass:[48,0,52,0,55,0,52,0,53,0,57,0,60,0,57,0],mel:[79,0,79,0,81,0,79,0,76,0,0,0,72,74,76,0, 77,0,77,0,76,0,74,0,72,0,0,0,74,76,74,0]},
+ end:{bpm:100,bass:[48,0,0,0,53,0,0,0,55,0,0,0,53,0,0,0],mel:[76,0,79,0,84,0,0,0,81,0,79,0,77,0,76,0, 74,0,76,0,77,0,0,0,76,0,74,0,72,0,0,0]}},
+play(name){if(this.cur===name)return;this.cur=name;this.step=0;if(!AC)return;this.next=AC.currentTime+0.05;},
+stop(){this.cur=null;},
+tick(){if(!AC||!this.cur||!S.snd)return;if(!this.gain){this.gain=AC.createGain();this.gain.gain.value=0.035;this.gain.connect(AC.destination);}
+const t=this.tracks[this.cur],sp=60/t.bpm/2;while(this.next<AC.currentTime+0.35){const i=this.step%t.mel.length,b=t.bass[this.step%t.bass.length],m=t.mel[i];
+if(b)this.note(b,this.next,sp*1.8,'triangle',0.9);if(m)this.note(m,this.next,sp*0.9,'square',0.5);if(this.step%4===0)this.note(36,this.next,0.05,'square',0.3);this.next+=sp;this.step++;}},
+note(n,t,d,type,v){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=440*Math.pow(2,(n-69)/12);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.connect(g);g.connect(this.gain);o.start(t);o.stop(t+d+0.02);}};
+setInterval(()=>MUSIC.tick(),100);
+function ensureAudio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();}catch(e){}}
+/* ================= iluminación ================= */
+function dayPhase(){return ((Date.now()/1000)%300)/300;}
+function lightTint(){const k=dayPhase();const s=Math.sin(k*Math.PI*2-Math.PI/2);if(s>0.3)return null;if(s>-0.2){const a=(0.3-s)/0.5*0.35;return'rgba(255,140,60,'+a.toFixed(3)+')';}const a=0.35+(-0.2-s)/0.8*0.3;return'rgba(20,24,80,'+a.toFixed(3)+')';}
+function isNight(){const s=Math.sin(dayPhase()*Math.PI*2-Math.PI/2);return s<-0.2;}
+function glow(x,y,r,col,a){const g=cx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col.replace('A',a));g.addColorStop(1,col.replace('A','0'));cx.fillStyle=g;cx.fillRect(x-r,y-r,r*2,r*2);}
+function vignette(){const g=cx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.45,W/2,H/2,Math.max(W,H)*0.75);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,0.35)');cx.fillStyle=g;cx.fillRect(0,0,W,H);}
+function sunRays(x0,y0,h,alpha){cx.save();cx.globalAlpha=alpha;for(let i=0;i<5;i++){const off=Math.sin(now/1500+i)*6;cx.fillStyle='#fff7e6';cx.beginPath();cx.moveTo(x0+i*22+off,y0);cx.lineTo(x0+i*22+off+10,y0);cx.lineTo(x0+i*22+off-30,y0+h);cx.lineTo(x0+i*22+off-44,y0+h);cx.closePath();cx.fill();}cx.restore();}
+function shadow(x,y,w){cx.fillStyle='rgba(0,0,0,0.22)';cx.beginPath();cx.ellipse(Math.round(x),Math.round(y),w/2,Math.max(2,w/5),0,0,Math.PI*2);cx.fill();}
+
 /* ================= fx, ui helpers ================= */
 let FX=[],UI=[],pressed=null,now=0;
 const L={brT0:0,lastKey:'',seen:{},fb:null,bubble:null,doorShake:0,cd:[0,0,0],msg:null,fade:0,banner:0,bannerT:'',ox:0};
