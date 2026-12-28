@@ -91,17 +91,25 @@ const gy=Math.round(H*0.62);drawChar('ella',W/2-46,gy-40,{face:'happy',arms:'hug
 TW('Gracias por recorrer este mapa conmigo. Cada ciudad fue mejor contigo. Te amo.',12,gy+28,Math.floor((W-24)/8),{lh:10,color:'#fff7e6'});
 btn(W/2-60,H-28,120,22,'VOLVER AL MAPA','final-home',{color:'#5db4ff',shadow:'#2a6fa8'});}
 
+/* ---- iluminación por capítulo ---- */
+function levelLight(st){cx.save();cx.beginPath();cx.rect(0,SC.top,W,SC.floorB-SC.top);cx.clip();
+if(st.ch===1){const t=lightTint();if(t){cx.fillStyle=t;cx.fillRect(0,0,W,H);}glow(L.ox+124+6,SC.wallTop+20,70,'rgba(255,209,102,A)',(st.d&&num(st.d.dark)>0)?0:0.28);glow(L.ox+56,SC.wallTop+10,60,'rgba(255,209,102,A)',0.22);}
+else if(st.ch===2){if(L.flashT===undefined)L.flashT=0;if(now>L.flashT&&Math.random()<0.004){L.flashT=now+180;L.flashNext=now+180;}if(L.flashT>now){cx.fillStyle='rgba(255,255,255,'+(0.35*(L.flashT-now)/180).toFixed(2)+')';cx.fillRect(0,0,W,H);}}
+else if(st.ch===3){sunRays(W*0.6,SC.wallTop-10,SC.floorB-SC.wallTop+10,0.10);cx.fillStyle='rgba(255,230,160,0.08)';cx.fillRect(0,0,W,H);}
+else if(st.ch===4){cx.fillStyle='rgba(255,150,90,0.12)';cx.fillRect(0,0,W,H);glow(W-30,SC.wallTop+10,90,'rgba(255,200,120,A)',0.35);}
+cx.restore();}
 /* ---- render ---- */
 let lastT=0;
 function render(t){now=performance.now();const dt=Math.min(0.05,(t-lastT)/1000||0);lastT=t;UI=[];cx.fillStyle='#120f1f';cx.fillRect(0,0,W,H);L.ox=Math.floor((W-SC.sw)/2);layoutScene();
 const st=state();let key=S.view;if(S.view==='game'&&st)key+='|'+st.id+'|'+st.ph+'|'+(st.sub==='intro'?'i':'p');
 if(key!==L.lastKey){const was=L.lastKey;L.lastKey=key;L.seen={};L.fb=null;L.bubble=null;L.brT0=now;L.cd=[0,0,0];L.typed='';FX=[];L.fade=now;if(S.view==='game'&&st&&!/game/.test(was)){L.banner=now+2200;L.bannerT=CH[st.ch].name;L.bannerN=st.ch;}}
 if(S.view==='world'){if(S.practice){const d=MAP.doors[(S.unl||1)-1];BOTP={x:d.x+1,y:d.y+1,d:'up'};}P.step(dt);}
+MUSIC.play(S.view==='title'||S.view==='pick'?'title':S.view==='world'?'world':S.view==='trip'?'trip':S.view==='final'?'end':(st&&st.ph==='end')?'end':'level');
 if(S.view==='title')screenTitle();else if(S.view==='pick')screenPick();else if(S.view==='world')screenWorld();else if(S.view==='trip'&&S.trip)screenTrip();else if(S.view==='final')screenFinal();
 else if(S.view==='game'&&st){hud(st);const I=inputs();
 if(st.ph==='end')screenEnd(st);
 else if(st.sub==='intro'){const su=CH[st.ch].setup[st.ph];if(su)su();else CH[st.ch].qbg();introCard(st);}
-else{PR[st.ph](st,I);resultBox(st);}}
+else{PR[st.ph](st,I);levelLight(st);resultBox(st);}}
 else{cx.fillStyle='#1d1a33';cx.fillRect(0,0,W,H);T('Esperando…',W/2,H/2,{align:'center'});}
 FX=FX.filter(f=>{const k=(now-f.t0)/f.life;if(k>=1){if(f.then)f.then();if(f.loop){f.t0=now;return true;}return false;}cx.save();f.draw(k);cx.restore();return true;});
 if(L.banner>now){const k=(L.banner-now)/2200;cx.fillStyle='#120f1f';cx.fillRect(0,0,W,40);cx.fillRect(0,H-40,W,40);const a=k>0.85?(1-k)/0.15:k<0.2?k/0.2:1;cx.globalAlpha=a;cx.fillStyle='rgba(18,15,31,0.85)';cx.fillRect(0,H/2-26,W,52);T('CAPÍTULO '+L.bannerN,W/2,H/2-18,{align:'center',color:'#ff6b9d'});T(L.bannerT,W/2,H/2-2,{align:'center',size:12,color:'#ffd166',shadow:'#b8456c'});cx.globalAlpha=1;}
@@ -143,7 +151,7 @@ else if(a[0]==='d'&&a.length===2){let t=L.typed||'';if(a[1]==='x')t=t.slice(0,-1
 function pt(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};}
 function findUI(p){for(let i=UI.length-1;i>=0;i--){const u=UI[i];if(p.x>=u.x&&p.x<=u.x+u.w&&p.y>=u.y&&p.y<=u.y+u.h)return u;}return null;}
 const ptrs={};
-cv.addEventListener('pointerdown',e=>{e.preventDefault();if(AC&&AC.state==='suspended')AC.resume();const p=pt(e);const u=findUI(p);if(!u)return;ptrs[e.pointerId]=u.act;pressed=u.act;act(u.act);});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();ensureAudio();const p=pt(e);const u=findUI(p);if(!u)return;ptrs[e.pointerId]=u.act;pressed=u.act;act(u.act);});
 cv.addEventListener('pointermove',e=>{if(!(e.pointerId in ptrs))return;const a=ptrs[e.pointerId];if(!a.startsWith('pad-'))return;const u=findUI(pt(e));if(u&&u.act.startsWith('pad-')&&u.act!==a){ptrs[e.pointerId]=u.act;P.held=u.act.slice(4);}});
 const up=e=>{const a=ptrs[e.pointerId];delete ptrs[e.pointerId];if(a&&a.startsWith('pad-')&&!Object.values(ptrs).some(v=>v.startsWith('pad-')))P.held=null;pressed=null;};
 addEventListener('pointerup',up);addEventListener('pointercancel',up);
