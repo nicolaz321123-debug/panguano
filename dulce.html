@@ -537,7 +537,7 @@ function loadLevel(def){LV=Object.assign({plates:[],levers:[],cbtns:[],gates:[],
 LV.gates.forEach(g=>{g.x*=TS;g.y*=TS;g.h=(g.hh||2)*TS;});LV.plates.forEach(p=>{p.x*=TS;p.y=p.y*TS+10;});LV.levers.forEach(p=>{p.x*=TS;p.y*=TS;});LV.cbtns.forEach(p=>{p.x*=TS;p.y=p.y*TS+11;});
 LV.movers.forEach(m=>{m.x*=TS;m.y*=TS;m.w=(m.w||2)*TS;m.dx=(m.dx||0)*TS;m.dy=(m.dy||0)*TS;m.period=m.period||4;});LV.springs.forEach(s=>{s.x*=TS;s.y=s.y*TS+6;});
 LV.items.forEach(i=>{i.x=i.x*TS+(i.k==='photo'?2:4);i.y=i.y*TS+(i.k==='photo'?3:4);});LV.goal={x:LV.goal[0]*TS-6,y:LV.goal[1]*TS-36};LV.signs.forEach(s=>{let gy=s.y;while(gy<LV.h-1&&!SOLID[LV.map[gy][s.x]])gy++;s.x*=TS;s.y=gy*TS-18;});if(LV.lamp)LV.lamp={x:LV.lamp[0]*TS+8,y:LV.lamp[1]*TS};buildLevelArt();}
-function newShared(){const st={t:0,sw:{},cr:{},mt:{},en:LV.enemies.map(newEnemy),sh:[],ch:{x:LV.start.el[0]*TS-10,y:LV.start.el[1]*TS+10,vx:0,vy:0,target:'el',dir:-1},got:{},seeds:S.seeds||0,photos:0,lives:5,score:0,phase:'play',winT:0,boss:LV.boss?newBoss(LV.boss):null,lampDrop:0};LV.crates.forEach(c=>{st.cr[c.id]=[c.x*TS,c.y*TS,0];});LV.levers.forEach(l=>{st.sw[l.link]=false;});return st;}
+function newShared(){const st={t:0,sw:{},cr:{},mt:{},en:LV.enemies.map(newEnemy),sh:[],ch:{x:LV.start.el[0]*TS-10,y:LV.start.el[1]*TS+10,vx:0,vy:0,target:'el',dir:-1,f:'sit'},got:{},seeds:S.seeds||0,photos:0,lives:5,score:0,phase:'play',winT:0,boss:LV.boss?newBoss(LV.boss):null,lampDrop:0,lampT:0,gen:0,rs:0};LV.crates.forEach(c=>{st.cr[c.id]=[c.x*TS,c.y*TS,0];});LV.levers.forEach(l=>{st.sw[l.link]=false;});return st;}
 function resetLevel(st,keep){const lives=st.lives,seeds=st.seeds,photos=st.photos,got=st.got;const n=newShared();if(keep){n.lives=lives;n.seeds=seeds;n.photos=photos;n.got=got;}Object.assign(st,n);st.gen=(st.gen||0)+1;placeHeroes();}
 function placeHeroes(){for(const k in HERO){const h=HERO[k];const s=LV.start[k];h.x=s[0]*TS;h.y=s[1]*TS-h.h;h.vx=0;h.vy=0;h.hp=3;h.down=false;h.inv=1;h.lastG=[h.x,h.y];}}
 function levelTime(){const st=sharedState();return st?st.t:0;}
@@ -739,16 +739,17 @@ d.innerHTML='<div style="color:#ffd166;font-size:16px;line-height:1.6">DULCE MAM
 document.body.appendChild(d);const inp=d.querySelector('#salain');inp.value=code||'';const go=()=>{const v=inp.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'');if(v.length<3){d.querySelector('#salaerr').textContent='mínimo 3 letras o números';return;}code=v;try{localStorage.setItem('dm_sala',code);}catch(e){}d.remove();res(code);};
 d.querySelector('#salabtn').onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go();};inp.focus();});}
 function fire(){cbs.forEach(cb=>{try{cb({peers:peers.slice(),joined:[],left:[],updated:[]});}catch(e){}});}
-function listen(){db.ref('dm/'+code).on('value',snap=>{const v=snap.val()||{};const t=Date.now();peers=Object.keys(v).filter(k=>k!==myId).map(k=>{const p=v[k]||{};return{peer:k,by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,presence:p,updatedAt:t,stale:!(p.t&&t-p.t<15000)};}).filter(p=>!p.stale);fire();});}
-function send(obj){if(!db||!code)return;const now=Date.now();pending=Object.assign({},obj,{t:now,id:myId});if(now-lastSend<120){if(!timer)timer=setTimeout(()=>{timer=null;flush();},120-(now-lastSend));return;}flush();}
-function flush(){if(!pending)return;lastSend=Date.now();const ref=db.ref('dm/'+code+'/'+myId);ref.set(pending).catch(()=>{});pending=null;}
+function listen(){db.ref('dm/'+code).on('value',snap=>{const v=snap.val()||{};const t=srv();peers=Object.keys(v).filter(k=>k!==myId).map(k=>{const p=v[k]||{};return{peer:k,by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,presence:p,updatedAt:t,stale:!(p.t&&t-p.t<15000)};}).filter(p=>!p.stale);fire();});}
+let off=0;const srv=()=>Date.now()+off;
+function send(obj){if(!db||!code)return;const now=Date.now();pending=JSON.parse(JSON.stringify(Object.assign({},obj,{t:srv(),id:myId})));if(now-lastSend<120){if(!timer)timer=setTimeout(()=>{timer=null;flush();},120-(now-lastSend));return;}flush();}
+function flush(){if(!pending)return;lastSend=Date.now();const ref=db.ref('dm/'+code+'/'+myId);const p=pending;pending=null;try{ref.set(p).catch(()=>{});}catch(e){console.warn('sala',e);}}
 const room={
 presence(patch){try{send(patch);}catch(e){}return Promise.resolve();},
 onPeers(cb){cbs.push(cb);setTimeout(()=>cb({peers:peers.slice(),joined:peers.slice(),left:[],updated:[]}),0);return()=>{cbs=cbs.filter(c=>c!==cb);};},
 peers(){return peers;},connected(){return !!db;},onConnection(cb){setTimeout(()=>cb(!!db),0);return()=>{};},
 emit(){return Promise.resolve();},on(){return()=>{};}};
 window.claude={use:async name=>{if(name!=='room')return null;if(!cfg||!cfg.apiKey||cfg.apiKey.indexOf('PEGA')===0){console.warn('Falta config.js de Firebase: el juego funciona solo en modo práctica.');return null;}
-try{if(!firebase.apps.length)firebase.initializeApp(cfg);db=firebase.database();load();if(!code)await ask();const ref=db.ref('dm/'+code+'/'+myId);ref.onDisconnect().remove();setInterval(()=>{if(pending)flush();else ref.update({t:Date.now()}).catch(()=>{});},5000);listen();return room;}catch(e){console.warn('Firebase no disponible',e);return null;}}};
+try{if(!firebase.apps.length)firebase.initializeApp(cfg);db=firebase.database();load();if(!code)await ask();const ref=db.ref('dm/'+code+'/'+myId);ref.onDisconnect().remove();setInterval(()=>{if(pending)flush();else ref.update({t:srv()}).catch(()=>{});},5000);db.ref('.info/serverTimeOffset').on('value',s=>{off=+s.val()||0;});listen();return room;}catch(e){console.warn('Firebase no disponible',e);return null;}}};
 window.PANG_NEWROOM=async()=>{if(!db)return;try{await db.ref('dm/'+code+'/'+myId).remove();}catch(e){}code='';await ask();db.ref('dm/'+code+'/'+myId).onDisconnect().remove();listen();};
 })();
 
@@ -773,7 +774,7 @@ function unpackSt(p){if(!p||typeof p!=='object')return null;const st=Object.assi
 st.en=(p.en||[]).map((a,i)=>{const z=ESIZE[a[5]]||ESIZE.mini;return{id:i,x:a[0],y:a[1],dir:a[2],alive:!!a[3],f:a[4],k:a[5],alert:a[6]?1:0,deadT:a[7]||0,w:z[0],h:z[1]};});st.sh=(p.sh||[]).map(a=>({x:a[0],y:a[1],vx:a[2]}));st.ch=p.ch||{x:0,y:0};return st;}
 function pub(){if(!S.room)return;const me=HERO[S.role];const h=me?{x:Math.round(me.x*10)/10,y:Math.round(me.y*10)/10,vx:Math.round(me.vx),vy:Math.round(me.vy),dir:me.dir,p:me.pose,cr:me.crouch?1:0,down:me.down?1:0,fell:S.counters.fell,call:S.counters.call,act:S.counters.act,stomp:S.counters.stomp,sid:S.stompIds||[]}:null;
 const st=(isHost()&&!S.practice&&S.G)?packSt(S.G):null;
-try{S.room.presence({role:S.practice?null:S.role,view:S.view,lvl:S.lvl,lid:S.lid,h,st,unl:S.unl,snd:1}).catch(()=>{});}catch(e){}}
+try{S.room.presence(JSON.parse(JSON.stringify({role:S.practice?null:S.role,view:S.view,lvl:S.lvl,lid:S.lid,h,st,unl:S.unl,snd:1}))).catch(()=>{});}catch(e){console.warn('pub',e);}}
 function readPeer(){const p=peer();if(!p)return;const pr=p.presence;
 if(Number.isFinite(+pr.unl)&&+pr.unl>S.unl){S.unl=clamp(Math.floor(+pr.unl),1,WORLD1.length);save();}
 // héroe remoto
